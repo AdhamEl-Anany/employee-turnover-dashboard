@@ -98,6 +98,41 @@
   .live i { width:7px; height:7px; border-radius:50%; background:#3DDBB4; box-shadow:0 0 0 0 rgba(61,219,180,.7); animation: pulse 1.8s infinite; }
   @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(61,219,180,0); } 100% { box-shadow: 0 0 0 0 rgba(61,219,180,0); } }
   ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: #2A3448; border-radius: 4px; }
+
+  @media (max-width: 900px) {
+    .app { min-width: 0; min-height: 0; height: auto; display: block; }
+    html, body { height: auto; }
+    aside { flex-wrap: wrap; gap: 10px; padding: 10px 12px; position: sticky; top: 0; z-index: 5; }
+    .logo { font-size: 11px; }
+    nav { width: 100%; overflow-x: auto; scrollbar-width: none; }
+    nav::-webkit-scrollbar { display: none; }
+    nav button { flex: none; padding: 9px 14px; font-size: 13px; }
+    .side-foot { display: none; }
+    main { display: block; padding: 12px; overflow: visible; }
+    main > * { margin-bottom: 12px; }
+    header { flex-wrap: wrap; gap: 4px 10px; }
+    header h1 { font-size: 22px; }
+    .top, .body { display: block; }
+    .kpis { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .kpi { padding: 10px; gap: 8px; }
+    .kpi svg { width: 32px; height: 32px; padding: 4px; flex: none; }
+    .kpi .t { font-size: 10px; }
+    .kpi .v { font-size: 20px; }
+    .slicer select { font-size: 16px; }
+    .grid { display: flex !important; flex-direction: column; }
+    .grid > .card { height: 290px; flex: none; }
+    .grid > .card:has(#form) { height: auto; }
+    .grid > .card:has(#why) { height: auto; min-height: 220px; }
+    .card:hover { transform: none; }
+    .form { grid-template-columns: 1fr; }
+    .form select { font-size: 16px; }
+    .insights { margin-top: 12px; }
+    aside { position: static; }
+    body[data-page=predict] .slicers { display: none; }
+    .grid > .card:has(#gauge) { order: -1; height: 215px; position: sticky; top: 6px; z-index: 4; background: rgba(20,27,44,.96); animation: none; }
+    .toggle button { white-space: nowrap; }
+    .card .ct { flex-wrap: wrap; }
+  }
 </style>
 </head>
 <body>
@@ -205,7 +240,7 @@ function donut(el, parts) {
 }
 
 function hbar(el, items, o = {}) {
-  const w = el.clientWidth, h = el.clientHeight, lw = o.labelW || 150, pad = 46;
+  const w = el.clientWidth, h = el.clientHeight, lw = Math.min(o.labelW || 150, w * 0.42), pad = 46;
   const max = Math.max(...items.map(i => i.value), o.ref || 0) * 1.08 || 1;
   const bh = Math.min(22, (h - 8) / items.length * 0.7), step = (h - 8) / items.length;
   let out = '';
@@ -459,7 +494,7 @@ PAGES.predict = rows => {
 function updatePrediction() {
   const { prob, contrib } = predictRisk(P);
   const level = prob < 0.2 ? ['Low', '#3DDBB4'] : prob < 0.5 ? ['Medium', '#F5C451'] : ['High', C.coral];
-  const g = el('gauge'), w = g.clientWidth, h = g.clientHeight, cx = w / 2, cy = h * 0.72, r = Math.min(w * 0.36, h * 0.6);
+  const g = el('gauge'), w = g.clientWidth, h = g.clientHeight, cx = w / 2, cy = h - 74, r = Math.max(30, Math.min(w * 0.36, (cy - 6) / 1.12));
   const arc = (a0, a1, col) => { const p = a => [cx + r * Math.cos(Math.PI + a * Math.PI), cy + r * Math.sin(Math.PI + a * Math.PI)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `<path d="M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}" fill="none" stroke="${col}" stroke-width="${r * 0.22}"/>`; };
   const na = Math.PI + prob * Math.PI, nx = cx + r * 0.82 * Math.cos(na), ny = cy + r * 0.82 * Math.sin(na);
   g.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${arc(0, 1, 'rgba(255,255,255,.06)')}${arc(0, Math.max(prob, 0.005), 'url(#gaugeGrad)').replace('<path', '<path filter="url(#glow)" stroke-linecap="round"')}
@@ -491,14 +526,15 @@ function countUp() {
 function render() {
   const rows = filtered();
   el('pageSub').textContent = SUBS[page];
+  document.body.dataset.page = page;
   document.querySelector('.slicers').style.visibility = page === 'predict' ? 'hidden' : 'visible';
   if (!rows.length && page !== 'predict') { setGrid('"a"', '1fr', '1fr', '<div class="card" style="grid-area:a"><div class="ct">No employees match the selected filters.</div></div>'); setInsights(''); return; }
   PAGES[page](rows);
   countUp();
 }
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => { page = b.dataset.page; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b)); render(); });
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { page = b.dataset.page; b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b)); render(); });
 Object.keys(F).forEach(id => el(id).onchange = render);
-let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+let rt, lastW = innerWidth; window.addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(render, 150); });
 render();
 </script>
 </body>
