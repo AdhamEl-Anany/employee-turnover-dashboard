@@ -1,4 +1,4 @@
-# Part 8, step 5: Export to the web dashboard
+# Part 8, step 3: Export to the web dashboard
 # Takes the results that already exist in the notebook and writes index.html.
 # Variables used (from earlier parts):
 #   fe                -> Part 3: cleaned data + engineered features (one row per employee)

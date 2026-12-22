@@ -17,10 +17,10 @@ Filters (department, gender, age group, overtime) update every chart. Works on l
 ## How it is connected to the notebook
 
 ```
-Colab notebook  ->  Part 8, step 5 (export cell)  ->  index.html  ->  GitHub Pages
+Colab notebook  ->  Part 8, step 3 (export cell)  ->  index.html  ->  GitHub Pages
 ```
 
-The last cell of the notebook (Part 8, step 5) runs [`dashboard/export_dashboard.py`](dashboard/export_dashboard.py). It does not train anything new: it takes the objects the notebook already created
+The last cell of the notebook (Part 8, step 3) runs [`dashboard/export_dashboard.py`](dashboard/export_dashboard.py). It does not train anything new: it takes the objects the notebook already created
 
 | Object | From | Used for |
 |---|---|---|
