@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Employee Turnover Analytics</title>
+<meta name="claude:search" content="Interactive dark-theme HR analytics dashboard on employee attrition, with four tabs: overview, risk factors, PCA and K-Means employee segments, and an attrition-risk predictor. Filters by department, gender, age group and overtime update the KPI cards, bar, line, donut and scatter charts. Similar to a Power BI report.">
+<style>
+  :root { --bg:#0E1420; --card:#161E2E; --card2:#1C2638; --ink:#E6EAF2; --muted:#8B96A8; --line:#2A3448; --a1:#7C83FD; --a2:#FF8A5B; --a3:#3DDBB4; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font-family:"Inter","Segoe UI",Roboto,Arial,sans-serif; color:var(--ink); background:var(--bg); }
+  .app { display:grid; grid-template-rows:auto 1fr; height:100vh; min-height:760px; min-width:1200px; }
+  aside { display:flex; align-items:center; gap:28px; padding:12px 22px; background:linear-gradient(90deg,#141B2B,#1A1F3A); border-bottom:1px solid var(--line); }
+  .logo { display:flex; align-items:center; gap:10px; font-size:13px; font-weight:700; letter-spacing:1.5px; line-height:1.2; }
+  .logo svg { width:44px; height:36px; }
+  nav { display:flex; gap:4px; background:#0E1420; padding:4px; border-radius:999px; border:1px solid var(--line); }
+  nav button { background:transparent; color:var(--muted); border:0; border-radius:999px; padding:8px 18px; font-weight:600; font-size:13px; cursor:pointer; }
+  nav button:hover { color:var(--ink); }
+  nav button.active { background:var(--a1); color:#fff; }
+  .side-foot { margin-left:auto; font-size:11.5px; color:var(--muted); text-align:right; line-height:1.45; }
+  .side-foot br:nth-of-type(2) { display:none; }
+  main { display:grid; grid-template-rows:auto auto 1fr; padding:14px 18px; gap:12px; overflow:hidden; }
+  header { display:flex; align-items:baseline; gap:14px; }
+  header h1 { margin:0; font-size:22px; font-weight:700; color:var(--ink); }
+  header h1::first-letter { color:var(--a2); }
+  header .sub { color:var(--muted); font-size:13px; }
+  header svg { display:none; }
+  .top { display:grid; grid-template-columns:1fr 330px; gap:12px; }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  .kpi { background:var(--card); border-radius:14px; display:flex; align-items:center; gap:12px; padding:10px 14px; border-top:3px solid var(--a1); }
+  .kpi:nth-child(2) { border-top-color:var(--a2); } .kpi:nth-child(3) { border-top-color:var(--a3); } .kpi:nth-child(4) { border-top-color:#F5C451; }
+  .kpi svg { background:var(--card2); border-radius:10px; padding:5px; width:40px; height:40px; }
+  .kpi .t { font-size:11.5px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
+  .kpi .v { font-size:24px; font-weight:700; }
+  .slicers { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .slicer { background:var(--card); border-radius:10px; padding:4px 9px; }
+  .slicer label { display:block; font-size:10.5px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
+  .slicer select { width:100%; border:0; border-radius:6px; font-size:12.5px; padding:2px 4px; background:var(--card2); color:var(--ink); }
+  .body { display:grid; grid-template-columns:1fr 330px; gap:12px; min-height:0; }
+  .grid { display:grid; gap:12px; min-height:0; }
+  .card { background:var(--card); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; min-height:0; min-width:0; }
+  .card .ct { font-size:13px; font-weight:600; color:var(--ink); margin-bottom:2px; display:flex; align-items:center; gap:8px; }
+  .card .ct .note { font-weight:400; color:var(--muted); font-size:11px; }
+  .chart { flex:1; min-height:0; position:relative; }
+  .chart svg { position:absolute; inset:0; }
+  .insights { background:linear-gradient(180deg,#1D2442,#161E2E); border-radius:14px; padding:14px 16px; overflow:auto; border:1px solid #2E3760; }
+  .insights h2 { margin:0 0 12px; font-size:13px; color:var(--a1); text-transform:uppercase; letter-spacing:1.5px; }
+  .ins { display:grid; grid-template-columns:34px 1fr; gap:10px; margin-bottom:14px; font-size:13px; line-height:1.45; color:#C3CAD8; }
+  .ins b { color:#fff; }
+  .tbl { width:100%; border-collapse:collapse; font-size:12px; }
+  .tbl th { color:var(--muted); text-align:left; padding:5px 6px; font-weight:600; border-bottom:1px solid var(--line); font-size:11px; text-transform:uppercase; letter-spacing:.4px; }
+  .tbl td { padding:5px 6px; border-bottom:1px solid var(--line); }
+  .scroll { overflow:auto; flex:1; }
+  .toggle { margin-left:auto; display:flex; gap:4px; }
+  .toggle button { font-size:11px; border:1px solid var(--line); background:var(--card2); color:var(--muted); border-radius:999px; padding:2px 10px; cursor:pointer; }
+  .toggle button.on { background:var(--a1); color:#fff; border-color:var(--a1); }
+  .form { display:grid; grid-template-columns:1fr 1fr; gap:10px 18px; align-content:start; font-size:12px; }
+  .form label { display:block; font-weight:600; color:var(--muted); margin-bottom:3px; }
+  .form select { width:100%; padding:4px 6px; border:0; border-radius:6px; font-size:12px; background:var(--card2); color:var(--ink); }
+  .form .rng { display:flex; align-items:center; gap:8px; }
+  .form .rng input { flex:1; accent-color:var(--a1); }
+  .form .rng span { min-width:44px; text-align:right; font-weight:700; }
+  .seg { display:inline-flex; border-radius:999px; overflow:hidden; background:var(--card2); }
+  .seg button { border:0; background:transparent; color:var(--muted); padding:4px 16px; cursor:pointer; font-size:12px; }
+  .seg button.on { background:var(--a2); color:#fff; }
+  .reasons li { margin-bottom:5px; }
+  .muted { color:var(--muted); }
+
+  body { background: radial-gradient(1200px 600px at 85% -10%, rgba(124,131,253,.22), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgba(255,138,91,.14), transparent 60%), radial-gradient(700px 400px at 50% 50%, rgba(61,219,180,.06), transparent 70%), #0B101B; }
+  aside { background: rgba(14,20,32,.55); backdrop-filter: blur(14px); }
+  nav { background: rgba(255,255,255,.03); }
+  nav button.active { background: linear-gradient(135deg,#7C83FD,#A07CFD); box-shadow: 0 4px 18px rgba(124,131,253,.55); }
+  header h1 { background: linear-gradient(90deg,#FFFFFF 0%,#B9BEFF 45%,#FF8A5B 100%); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 26px; letter-spacing: -.3px; }
+  header h1::first-letter { color: transparent; }
+  .card, .kpi, .slicer { background: linear-gradient(160deg, rgba(30,40,62,.78), rgba(18,25,40,.78)); border: 1px solid rgba(255,255,255,.06); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.25); transition: transform .25s, box-shadow .25s, border-color .25s; }
+  .card:hover { transform: translateY(-2px); border-color: rgba(124,131,253,.35); box-shadow: 0 14px 36px rgba(0,0,0,.35), 0 0 0 1px rgba(124,131,253,.15); }
+  .kpi { position: relative; overflow: hidden; border-top: 0; }
+  .kpi::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg,#7C83FD,#A07CFD); }
+  .kpi:nth-child(2)::before { background: linear-gradient(90deg,#FF8A5B,#FF5B8A); } .kpi:nth-child(3)::before { background: linear-gradient(90deg,#3DDBB4,#2EB8E6); } .kpi:nth-child(4)::before { background: linear-gradient(90deg,#F5C451,#FF8A5B); }
+  .kpi::after { content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(circle, rgba(124,131,253,.25), transparent 70%); }
+  .kpi:nth-child(2)::after { background: radial-gradient(circle, rgba(255,138,91,.25), transparent 70%); } .kpi:nth-child(3)::after { background: radial-gradient(circle, rgba(61,219,180,.22), transparent 70%); } .kpi:nth-child(4)::after { background: radial-gradient(circle, rgba(245,196,81,.22), transparent 70%); }
+  .kpi .v { font-size: 27px; font-weight: 800; letter-spacing: -.5px; }
+  .insights { background: linear-gradient(170deg, rgba(56,52,120,.55), rgba(20,26,44,.8)); border: 1px solid rgba(124,131,253,.3); box-shadow: 0 0 40px rgba(124,131,253,.12) inset; }
+  .ins { padding: 10px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.04); animation: fadeUp .5s both; }
+  .ins:nth-child(2) { animation-delay: .08s } .ins:nth-child(3) { animation-delay: .16s } .ins:nth-child(4) { animation-delay: .24s } .ins:nth-child(5) { animation-delay: .32s }
+  .grid > .card { animation: fadeUp .45s both; }
+  .grid > .card:nth-child(2) { animation-delay: .05s } .grid > .card:nth-child(3) { animation-delay: .1s } .grid > .card:nth-child(4) { animation-delay: .15s } .grid > .card:nth-child(5) { animation-delay: .2s } .grid > .card:nth-child(6) { animation-delay: .25s } .grid > .card:nth-child(7) { animation-delay: .3s }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .gy { transform-box: fill-box; transform-origin: bottom; animation: growY .8s cubic-bezier(.2,.8,.2,1) both; }
+  .gx { transform-box: fill-box; transform-origin: left; animation: growX .8s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes growY { from { transform: scaleY(0); } } @keyframes growX { from { transform: scaleX(0); } }
+  .draw { stroke-dasharray: 3000; stroke-dashoffset: 3000; animation: draw 1.4s ease forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .pop { animation: pop .6s both; } @keyframes pop { from { opacity: 0; } }
+  rect.gy:hover, rect.gx:hover { filter: brightness(1.25) drop-shadow(0 0 6px rgba(255,255,255,.35)); }
+  .tbl tr:hover td { background: rgba(124,131,253,.08); }
+  .live { display:inline-flex; align-items:center; gap:6px; font-size:11px; color:#3DDBB4; margin-left:8px; }
+  .live i { width:7px; height:7px; border-radius:50%; background:#3DDBB4; box-shadow:0 0 0 0 rgba(61,219,180,.7); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(61,219,180,0); } 100% { box-shadow: 0 0 0 0 rgba(61,219,180,0); } }
+  ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: #2A3448; border-radius: 4px; }
+
+  @media (max-width: 900px) {
+    .app { min-width: 0; min-height: 0; height: auto; display: block; }
+    html, body { height: auto; }
+    aside { flex-wrap: wrap; gap: 10px; padding: 10px 12px; position: sticky; top: 0; z-index: 5; }
+    .logo { font-size: 11px; }
+    nav { width: 100%; overflow-x: auto; scrollbar-width: none; }
+    nav::-webkit-scrollbar { display: none; }
+    nav button { flex: none; padding: 9px 14px; font-size: 13px; }
+    .side-foot { display: none; }
+    main { display: block; padding: 12px; overflow: visible; }
+    main > * { margin-bottom: 12px; }
+    header { flex-wrap: wrap; gap: 4px 10px; }
+    header h1 { font-size: 22px; }
+    .top, .body { display: block; }
+    .kpis { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .kpi { padding: 10px; gap: 8px; }
+    .kpi svg { width: 32px; height: 32px; padding: 4px; flex: none; }
+    .kpi .t { font-size: 10px; }
+    .kpi .v { font-size: 20px; }
+    .slicer select { font-size: 16px; }
+    .grid { display: flex !important; flex-direction: column; }
+    .grid > .card { height: 290px; flex: none; }
+    .grid > .card:has(#form) { height: auto; }
+    .grid > .card:has(#why) { height: auto; min-height: 220px; }
+    .card:hover { transform: none; }
+    .form { grid-template-columns: 1fr; }
+    .form select { font-size: 16px; }
+    .insights { margin-top: 12px; }
+    aside { position: static; }
+    body[data-page=predict] .slicers { display: none; }
+    .grid > .card:has(#gauge) { order: -1; height: 215px; position: sticky; top: 6px; z-index: 4; background: rgba(20,27,44,.96); animation: none; }
+    .toggle button { white-space: nowrap; }
+    .card .ct { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="vA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9AEFF"/><stop offset="1" stop-color="#5B62E8"/></linearGradient>
+  <linearGradient id="vB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFB08A"/><stop offset="1" stop-color="#F0566F"/></linearGradient>
+  <linearGradient id="hA" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5B62E8"/><stop offset="1" stop-color="#A9AEFF"/></linearGradient>
+  <linearGradient id="hB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F0566F"/><stop offset="1" stop-color="#FFB08A"/></linearGradient>
+  <linearGradient id="arA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7C83FD" stop-opacity=".45"/><stop offset="1" stop-color="#7C83FD" stop-opacity="0"/></linearGradient>
+  <linearGradient id="arB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A5B" stop-opacity=".45"/><stop offset="1" stop-color="#FF8A5B" stop-opacity="0"/></linearGradient>
+  <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3DDBB4"/><stop offset=".35" stop-color="#F5C451"/><stop offset=".7" stop-color="#FF8A5B"/><stop offset="1" stop-color="#F0566F"/></linearGradient>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs></svg>
+<div class="app">
+  <aside>
+    <div class="logo">
+      <svg width="86" height="70" viewBox="0 0 86 70" aria-hidden="true">
+        <circle cx="25" cy="20" r="11" fill="none" stroke="#7C83FD" stroke-width="4"/>
+        <path d="M6 60 C6 42 44 42 44 60" fill="none" stroke="#7C83FD" stroke-width="4"/>
+        <circle cx="58" cy="22" r="9" fill="none" stroke="#FF8A5B" stroke-width="4"/>
+        <path d="M44 48 C46 38 72 38 74 52" fill="none" stroke="#FF8A5B" stroke-width="4"/>
+        <path d="M66 56 l12 0 m-5 -5 l5 5 l-5 5" fill="none" stroke="#FF8A5B" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <span>EMPLOYEE<br>TURNOVER</span>
+    </div>
+    <nav>
+      <button data-page="overview" class="active">Overview</button>
+      <button data-page="risk">Risk Factors</button>
+      <button data-page="segments">Employee Segments</button>
+      <button data-page="predict">Predict Risk</button>
+    </nav>
+    <div class="side-foot">IBM HR Analytics dataset &middot; 1,470 employees<br>CS 307 Final Project</div>
+  </aside>
+  <main>
+    <header>
+      <h1>Employee Turnover Analytics</h1>
+      <span class="sub" id="pageSub"></span><span class="live"><i></i>interactive</span>
+      <svg width="210" height="34" viewBox="0 0 210 34" aria-hidden="true"><path d="M0 20 H70 L80 6 L90 30 L100 12 L108 20 H210" fill="none" stroke="#7C83FD" stroke-width="2.5"/></svg>
+    </header>
+    <div class="top">
+      <div class="kpis" id="kpis"></div>
+      <div class="slicers">
+        <div class="slicer"><label>Department</label><select id="fDept"></select></div>
+        <div class="slicer"><label>Gender</label><select id="fGender"></select></div>
+        <div class="slicer"><label>Age Group</label><select id="fAge"></select></div>
+        <div class="slicer"><label>OverTime</label><select id="fOT"></select></div>
+      </div>
+    </div>
+    <div class="body">
+      <div class="grid" id="page"></div>
+      <div class="insights"><h2>Key Insights</h2><div id="insights"></div></div>
+    </div>
+  </main>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const ROWS = DATA.rows.map(r => Object.fromEntries(DATA.cols.map((c, i) => [c, r[i]])));
+const C = { navy: '#E6EAF2', teal: '#7C83FD', coral: '#FF8A5B', muted: '#8B96A8', line: '#2A3448' };
+const SEG_COLORS = { 'Sales Representatives': '#FF8A5B', 'Laboratory Technicians': '#F5C451', 'Mid-level employees': '#7C83FD', 'Senior high earners': '#3DDBB4' };
+const ORDER = {
+  AgeGroup: ['18-25', '26-35', '36-45', '46-60'],
+  ExperienceGroup: ['0-2 yrs', '3-5 yrs', '6-10 yrs', '11-20 yrs', '21+ yrs'],
+  YearsPerCompanyGroup: ['< 2 yrs', '2-5 yrs', '5-10 yrs', '10+ yrs'],
+  SatisfactionLevel: ['Low', 'Medium', 'High', 'Very High'],
+  PaidVsRole: ['Below role avg', 'Around role avg', 'Above role avg'],
+  BusinessTravel: ['Non-Travel', 'Travel_Rarely', 'Travel_Frequently'],
+  MaritalStatus: ['Single', 'Married', 'Divorced'],
+};
+
+// ---------- helpers ----------
+const pct = v => (v * 100).toFixed(1) + '%';
+const num = v => v.toLocaleString('en-US', { maximumFractionDigits: 0 });
+const mean = (a, f) => a.length ? a.reduce((s, r) => s + f(r), 0) / a.length : 0;
+const median = arr => { if (!arr.length) return 0; const s = [...arr].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function rate(rows) { return rows.length ? mean(rows, r => r.Attrition) : 0; }
+function groupRate(rows, key, order) {
+  const g = {};
+  rows.forEach(r => { const k = r[key]; (g[k] = g[k] || []).push(r); });
+  let keys = order || Object.keys(g).sort();
+  return keys.filter(k => g[k] && g[k].length).map(k => ({ label: String(k), value: rate(g[k]), n: g[k].length }));
+}
+function txt(x, y, s, o = {}) {
+  return `<text x="${x}" y="${y}" font-size="${o.size || 11}" fill="${o.fill || '#C3CAD8'}" text-anchor="${o.anchor || 'start'}" font-weight="${o.weight || 400}" ${o.halo ? 'stroke="#161E2E" stroke-width="3" paint-order="stroke"' : ''} ${o.extra || ''}>${esc(s)}</text>`;
+}
+
+// ---------- charts (SVG) ----------
+function grad(col, dir) { const m = { '#7C83FD': 'A', '#FF8A5B': 'B' }; return m[col] ? `url(#${dir}${m[col]})` : col; }
+function donut(el, parts) {
+  const w = el.clientWidth, h = el.clientHeight, r = Math.min(w * 0.26, h * 0.4), cx = w * 0.34, cy = h / 2;
+  const total = parts.reduce((s, p) => s + p.value, 0) || 1;
+  let a0 = -Math.PI / 2 + 0.06, out = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.05)" stroke-width="${r * 0.2}"/>`;
+  parts.forEach(p => {
+    const a1 = a0 + 2 * Math.PI * p.value / total - 0.12, large = a1 - a0 > Math.PI ? 1 : 0;
+    const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1 - 1e-6), y1 = cy + r * Math.sin(a1 - 1e-6);
+    out += `<path class="draw" d="M${x0} ${y0} A${r} ${r} 0 ${large} 1 ${x1} ${y1}" fill="none" stroke="${p.color}" stroke-width="${r * 0.2}" stroke-linecap="round" filter="url(#glow)"/>`;
+    a0 = a1 + 0.12;
+  });
+  let ly = cy - parts.length * 11;
+  parts.forEach(p => { out += `<rect x="${cx + r + 18}" y="${ly - 9}" width="10" height="10" fill="${p.color}"/>` + txt(cx + r + 33, ly, `${p.label} ${pct(p.value / total)}`, { size: 12 }); ly += 22; });
+  out += txt(cx, cy + 4, num(total), { anchor: 'middle', size: 24, weight: 800, fill: C.navy }) + txt(cx, cy + 22, 'employees', { anchor: 'middle', size: 10.5, fill: C.muted });
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${out}</svg>`;
+}
+
+function hbar(el, items, o = {}) {
+  const w = el.clientWidth, h = el.clientHeight, lw = Math.min(o.labelW || 150, w * 0.42), pad = 46;
+  const max = Math.max(...items.map(i => i.value), o.ref || 0) * 1.08 || 1;
+  const bh = Math.min(22, (h - 8) / items.length * 0.7), step = (h - 8) / items.length;
+  let out = '';
+  items.forEach((it, i) => {
+    const y = 4 + i * step + (step - bh) / 2, bw = (w - lw - pad) * it.value / max;
+    const col = typeof o.color === 'function' ? o.color(it) : (o.color || C.teal);
+    out += txt(lw - 6, y + bh / 2 + 4, it.label, { anchor: 'end' });
+    out += `<rect class="gx" style="animation-delay:${i * 60}ms" x="${lw}" y="${y}" width="${Math.max(bw, 1)}" height="${bh}" rx="${bh / 2}" fill="${grad(col, 'h')}"><title>${esc(it.label)}: ${o.fmt ? o.fmt(it.value) : pct(it.value)} (n = ${it.n})</title></rect>`;
+    out += txt(lw + bw + 4, y + bh / 2 + 4, o.fmt ? o.fmt(it.value) : pct(it.value), { size: 10.5, weight: 600 });
+  });
+  if (o.ref !== undefined) { const x = lw + (w - lw - pad) * o.ref / max; out += `<line x1="${x}" x2="${x}" y1="0" y2="${h}" stroke="#A9B2C3" stroke-dasharray="4 3"/>`; }
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${out}</svg>`;
+}
+
+function vbar(el, items, o = {}) {
+  const w = el.clientWidth, h = el.clientHeight, top = 18, bottom = o.rot ? 46 : 26;
+  const max = Math.max(...items.map(i => i.value), o.ref || 0) * 1.12 || 1;
+  const step = w / items.length, bw = Math.min(56, step * 0.62);
+  let out = '';
+  items.forEach((it, i) => {
+    const x = i * step + (step - bw) / 2, bh = (h - top - bottom) * it.value / max, y = h - bottom - bh;
+    const col = typeof o.color === 'function' ? o.color(it) : (o.color || C.teal);
+    out += `<rect class="gy" style="animation-delay:${i * 80}ms" x="${x}" y="${y}" width="${bw}" height="${Math.max(bh, 1)}" rx="8" fill="${grad(col, 'v')}"><title>${esc(it.label)}: ${pct(it.value)} (n = ${it.n})</title></rect>`;
+    out += txt(x + bw / 2, y - 4, o.fmt ? o.fmt(it.value) : pct(it.value), { anchor: 'middle', size: 10.5, weight: 600 });
+    const lx = x + bw / 2, ly = h - bottom + 14;
+    out += o.rot ? txt(lx, ly, it.label, { anchor: 'end', size: 10, extra: `transform="rotate(-25 ${lx} ${ly})"` }) : txt(lx, ly, it.label, { anchor: 'middle', size: 10.5 });
+  });
+  if (o.ref !== undefined) { const y = h - bottom - (h - top - bottom) * o.ref / max; out += `<line x1="0" x2="${w}" y1="${y}" y2="${y}" stroke="#A9B2C3" stroke-dasharray="4 3"/>` + txt(w - 2, y - 4, 'Average ' + pct(o.ref), { anchor: 'end', size: 10, fill: '#A9B2C3', halo: 1 }); }
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${out}</svg>`;
+}
+
+function line(el, items, o = {}) {
+  const w = el.clientWidth, h = el.clientHeight, l = 36, r = 12, t = 16, b = 24;
+  const max = Math.max(...items.map(i => i.value), o.ref || 0) * 1.15 || 1;
+  const X = i => l + (w - l - r) * (items.length > 1 ? i / (items.length - 1) : 0.5), Y = v => h - b - (h - t - b) * v / max;
+  let out = '';
+  for (let g = 0; g <= 4; g++) { const v = max * g / 4, y = Y(v); out += `<line x1="${l}" x2="${w - r}" y1="${y}" y2="${y}" stroke="${C.line}"/>` + txt(l - 4, y + 4, Math.round(v * 100) + '%', { anchor: 'end', size: 9.5, fill: C.muted }); }
+  if (o.ref !== undefined) out += `<line x1="${l}" x2="${w - r}" y1="${Y(o.ref)}" y2="${Y(o.ref)}" stroke="#A9B2C3" stroke-dasharray="4 3"/>` + txt(w - r, Y(o.ref) - 4, 'Average ' + pct(o.ref), { anchor: 'end', size: 10, fill: '#A9B2C3', halo: 1 });
+  const pts = items.map((it, i) => X(i) + ',' + Y(it.value)).join(' ');
+  out += `<polygon class="pop" fill="url(#ar${(o.color || C.teal) === C.coral ? 'B' : 'A'})" points="${X(0)},${h - b} ${pts} ${X(items.length - 1)},${h - b}"/>`;
+  out += `<polyline class="draw" fill="none" stroke="${o.color || C.teal}" stroke-width="3" stroke-linejoin="round" filter="url(#glow)" points="${pts}"/>`;
+  const every = Math.ceil(items.length / 22);
+  items.forEach((it, i) => {
+    out += `<circle class="pop" cx="${X(i)}" cy="${Y(it.value)}" r="3.5" fill="#0B101B" stroke="${o.color || C.teal}" stroke-width="2"><title>${esc(it.label)}: ${pct(it.value)} (n = ${it.n})</title></circle>`;
+    if (i % every === 0) out += txt(X(i), h - b + 14, it.label, { anchor: 'middle', size: 9.5, fill: C.muted });
+  });
+  if (o.xlabel) out += txt((w + l) / 2, h - 1, o.xlabel, { anchor: 'middle', size: 10, fill: C.muted });
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${out}</svg>`;
+}
+
+function scatter(el, pts, o) {
+  const w = el.clientWidth, h = el.clientHeight, l = 48, r = 10, t = 8, b = 30;
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const x0 = o.xmin ?? Math.min(...xs), x1 = o.xmax ?? Math.max(...xs), y0 = o.ymin ?? Math.min(...ys), y1 = o.ymax ?? Math.max(...ys);
+  const X = v => l + (w - l - r) * (v - x0) / (x1 - x0 || 1), Y = v => h - b - (h - t - b) * (v - y0) / (y1 - y0 || 1);
+  let out = '';
+  for (let g = 0; g <= 4; g++) {
+    const yv = y0 + (y1 - y0) * g / 4, xv = x0 + (x1 - x0) * g / 4;
+    out += `<line x1="${l}" x2="${w - r}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="${C.line}"/>` + txt(l - 4, Y(yv) + 4, o.yfmt ? o.yfmt(yv) : yv.toFixed(1), { anchor: 'end', size: 9.5, fill: C.muted });
+    out += txt(X(xv), h - b + 13, o.xfmt ? o.xfmt(xv) : xv.toFixed(1), { anchor: 'middle', size: 9.5, fill: C.muted });
+  }
+  out += txt((w + l) / 2, h - 2, o.xlabel, { anchor: 'middle', size: 10, fill: C.muted });
+  out += txt(11, (h - b) / 2, o.ylabel, { anchor: 'middle', size: 10, fill: C.muted, extra: `transform="rotate(-90 11 ${(h - b) / 2})"` });
+  pts.forEach(p => { out += `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${o.r || 2.6}" fill="${p.c}" fill-opacity="${o.alpha || 0.55}" class="pop"/>`; });
+  if (o.extra) out += o.extra(X, Y);
+  let lx = w - r - 4, ly = t + 12;
+  (o.legend || []).forEach(([lab, col]) => { out += txt(lx - 14, ly, lab, { anchor: 'end', size: 10.5 }) + `<circle cx="${lx - 5}" cy="${ly - 4}" r="5" fill="${col}"/>`; ly += 15; });
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${out}</svg>`;
+}
+
+// ---------- icons ----------
+const ICON = {
+  people: `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="11" cy="10" r="5" fill="#7C83FD"/><circle cx="23" cy="10" r="5" fill="#3DDBB4"/><path d="M2 30c0-8 18-8 18 0z" fill="#7C83FD"/><path d="M14 30c0-8 18-8 18 0z" fill="#3DDBB4"/></svg>`,
+  exit: `<svg width="34" height="34" viewBox="0 0 34 34"><rect x="5" y="4" width="15" height="26" rx="2" fill="none" stroke="#3DDBB4" stroke-width="3"/><path d="M15 17h16m-5-5 5 5-5 5" fill="none" stroke="#FF8A5B" stroke-width="3" stroke-linecap="round"/></svg>`,
+  pct: `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="#FF8A5B"/><text x="17" y="22" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">%</text></svg>`,
+  money: `<svg width="34" height="34" viewBox="0 0 34 34"><rect x="3" y="8" width="28" height="18" rx="3" fill="#7C83FD"/><circle cx="17" cy="17" r="5" fill="#fff"/></svg>`,
+  clock: `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="#3DDBB4" stroke-width="3"/><path d="M17 9v8l6 4" fill="none" stroke="#FF8A5B" stroke-width="3" stroke-linecap="round"/></svg>`,
+  star: `<svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 3l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z" fill="#F5C451"/></svg>`,
+  layers: `<svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 4 31 11 17 18 3 11z" fill="#7C83FD"/><path d="M3 17l14 7 14-7M3 23l14 7 14-7" fill="none" stroke="#3DDBB4" stroke-width="2.5"/></svg>`,
+  target: `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="#3DDBB4" stroke-width="3"/><circle cx="17" cy="17" r="7" fill="none" stroke="#7C83FD" stroke-width="3"/><circle cx="17" cy="17" r="2.5" fill="#FF8A5B"/></svg>`,
+  up: `<svg width="30" height="30" viewBox="0 0 30 30"><path d="M3 25 12 15l5 5 9-12" fill="none" stroke="#7C83FD" stroke-width="3"/><path d="M20 8h6v6" fill="none" stroke="#7C83FD" stroke-width="3"/></svg>`,
+  alert: `<svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 3 28 26H2z" fill="#FF8A5B"/><rect x="13.5" y="10" width="3" height="9" fill="#fff"/><rect x="13.5" y="21" width="3" height="3" fill="#fff"/></svg>`,
+  info: `<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="#3DDBB4"/><rect x="13.5" y="13" width="3" height="10" fill="#fff"/><circle cx="15" cy="9" r="2" fill="#fff"/></svg>`,
+};
+const kpi = (icon, t, v) => (typeof v === 'string' && /^[\d.,]+%?$/.test(v)) ? `<div class="kpi">${ICON[icon]}<div><div class="t">${t}</div><div class="v" data-count="${v}">${v}</div></div></div>` : `<div class="kpi">${ICON[icon]}<div><div class="t">${t}</div><div class="v">${v}</div></div></div>`;
+const ins = (icon, html) => `<div class="ins">${ICON[icon]}<div>${html}</div></div>`;
+const card = (id, title, area, note = '') => `<div class="card" style="grid-area:${area}"><div class="ct">${title}${note ? `<span class="note">${note}</span>` : ''}<span id="${id}-tools" class="toggle"></span></div><div class="chart" id="${id}"></div></div>`;
+
+// ---------- filters ----------
+const F = { fDept: 'Department', fGender: 'Gender', fAge: 'AgeGroup', fOT: 'OverTime' };
+function fillSelect(id, key) {
+  let vals = [...new Set(ROWS.map(r => r[key]))];
+  vals = ORDER[key] ? ORDER[key].filter(v => vals.includes(v)) : vals.sort();
+  const lab = v => key === 'OverTime' ? (v ? 'Yes' : 'No') : v;
+  document.getElementById(id).innerHTML = '<option value="__all">All</option>' + vals.map(v => `<option value="${v}">${lab(v)}</option>`).join('');
+}
+Object.entries(F).forEach(([id, key]) => fillSelect(id, key));
+function filtered() {
+  return ROWS.filter(r => Object.entries(F).every(([id, key]) => {
+    const v = document.getElementById(id).value;
+    return v === '__all' || String(r[key]) === v;
+  }));
+}
+
+// ---------- pages ----------
+let page = 'overview', colorBy = 'Segment';
+const PAGES = {};
+
+PAGES.overview = rows => {
+  const left = rows.filter(r => r.Attrition).length, avg = rate(rows);
+  document.getElementById('kpis').innerHTML = kpi('people', 'Employees', num(rows.length)) + kpi('exit', 'Employees Left', num(left)) +
+    kpi('pct', 'Attrition Rate', pct(avg)) + kpi('money', 'Avg Monthly Income', num(mean(rows, r => r.MonthlyIncome)));
+  setGrid(`"a b c" "d d d" "e f g"`, '1fr 1fr 1fr', '1.15fr 1fr 1fr',
+    card('c1', 'Stayed vs Left', 'a') + card('c2', 'Attrition Rate by Department', 'b') + card('c3', 'Attrition Rate by Job Role', 'c') +
+    card('c4', 'Attrition Rate by Age', 'd', 'ages with at least 10 employees') +
+    card('c5', 'Attrition by OverTime', 'e') + card('c6', 'Attrition by Marital Status', 'f') + card('c7', 'Attrition by Business Travel', 'g'));
+  donut(el('c1'), [{ label: 'Stayed', value: rows.length - left, color: C.teal }, { label: 'Left', value: left, color: C.coral }]);
+  hbar(el('c2'), groupRate(rows, 'Department'), { ref: avg, labelW: 150 });
+  hbar(el('c3'), groupRate(rows, 'JobRole').sort((a, b) => b.value - a.value), { ref: avg, labelW: 150, color: it => it.value > avg ? C.coral : C.teal });
+  line(el('c4'), groupRate(rows, 'Age', [...Array(43).keys()].map(i => 18 + i)).filter(i => i.n >= 10), { ref: avg, xlabel: 'Age' });
+  vbar(el('c5'), groupRate(rows, 'OverTime', [0, 1]).map(i => ({ ...i, label: i.label === '1' ? 'Yes' : 'No' })), { ref: avg, color: it => it.label === 'Yes' ? C.coral : C.teal });
+  vbar(el('c6'), groupRate(rows, 'MaritalStatus', ORDER.MaritalStatus), { ref: avg, color: it => it.value > avg ? C.coral : C.teal });
+  vbar(el('c7'), groupRate(rows, 'BusinessTravel', ORDER.BusinessTravel).map(i => ({ ...i, label: i.label.replace('Travel_', '') })), { ref: avg, color: it => it.value > avg ? C.coral : C.teal });
+  const dept = groupRate(rows, 'Department').sort((a, b) => b.value - a.value)[0];
+  const role = groupRate(rows, 'JobRole').filter(i => i.n >= 10).sort((a, b) => b.value - a.value)[0];
+  const ot = groupRate(rows, 'OverTime', [0, 1]);
+  let h = ins('alert', `<b>${pct(avg)}</b> of the selected employees left the company (${num(left)} of ${num(rows.length)}).`);
+  if (ot.length === 2) h += ins('up', `Employees working <b>overtime</b> leave at <b>${pct(ot[1].value)}</b>, against ${pct(ot[0].value)} without overtime.`);
+  if (role) h += ins('target', `<b>${esc(role.label)}</b> is the job role with the highest attrition: <b>${pct(role.value)}</b>.`);
+  if (dept) h += ins('info', `Department with the highest attrition: <b>${esc(dept.label)}</b> (${pct(dept.value)}).`);
+  h += ins('people', `Statistical check on all employees (Chi-square): overtime and attrition are related, p &asymp; 8 &times; 10<sup>-21</sup>.`);
+  setInsights(h);
+};
+
+PAGES.risk = rows => {
+  const avg = rate(rows), st = rows.filter(r => !r.Attrition), lf = rows.filter(r => r.Attrition);
+  document.getElementById('kpis').innerHTML = kpi('money', 'Avg Income (Stayed)', num(mean(st, r => r.MonthlyIncome))) + kpi('money', 'Avg Income (Left)', num(mean(lf, r => r.MonthlyIncome))) +
+    kpi('star', 'Avg Satisfaction (1-4)', mean(rows, r => r.SatisfactionScore).toFixed(2)) + kpi('clock', 'Avg Years at Company', mean(rows, r => r.YearsAtCompany).toFixed(1));
+  setGrid(`"a b c" "d d e" "f f g"`, '1fr 1fr 1fr', '1fr 1fr 1.15fr',
+    card('c1', 'Attrition by Experience Group', 'a') + card('c2', 'Attrition by Satisfaction Level', 'b') + card('c3', 'Attrition by Years per Company', 'c', 'job-hopping') +
+    card('c4', 'Attrition Rate by Years at the Company', 'd', 'years 0-20') + card('c5', 'Attrition by Pay vs Role Average', 'e') +
+    card('c6', 'Age vs Monthly Income', 'f', 'each point is an employee') + card('c7', 'Hypothesis Tests (all employees)', 'g'));
+  const colr = it => it.value > avg ? C.coral : C.teal;
+  vbar(el('c1'), groupRate(rows, 'ExperienceGroup', ORDER.ExperienceGroup), { ref: avg, color: colr });
+  vbar(el('c2'), groupRate(rows, 'SatisfactionLevel', ORDER.SatisfactionLevel), { ref: avg, color: colr });
+  vbar(el('c3'), groupRate(rows, 'YearsPerCompanyGroup', ORDER.YearsPerCompanyGroup), { ref: avg, color: colr });
+  line(el('c4'), groupRate(rows, 'YearsAtCompany', [...Array(21).keys()]).filter(i => i.n >= 5), { ref: avg, color: C.coral, xlabel: 'Years at the company' });
+  vbar(el('c5'), groupRate(rows, 'PaidVsRole', ORDER.PaidVsRole).map(i => ({ ...i, label: i.label.replace(' role avg', '') })), { ref: avg, color: colr });
+  scatter(el('c6'), rows.map(r => ({ x: r.Age, y: r.MonthlyIncome, c: r.Attrition ? C.coral : C.teal })),
+    { xlabel: 'Age', ylabel: 'Monthly income', xmin: 18, xmax: 60, ymin: 1000, ymax: 20000, yfmt: v => Math.round(v / 1000) + 'k', xfmt: v => Math.round(v), legend: [['Stayed', C.teal], ['Left', C.coral]], alpha: 0.5 });
+  el('c7').innerHTML = `<div style="position:absolute;inset:0;overflow:auto"><table class="tbl"><tr><th>Test</th><th style="white-space:nowrap">p-value</th><th>Decision</th></tr>
+    <tr><td>t-test: salary (Stayed vs Left)</td><td style="white-space:nowrap">1.7e-14</td><td>Reject H0: leavers earn less</td></tr>
+    <tr><td>Chi-square: OverTime x Attrition</td><td>8e-21</td><td>Reject H0: related</td></tr>
+    <tr><td>Levene: equal variances</td><td>0.76</td><td>Do not reject: standard t-test</td></tr>
+    <tr><td>CUSUM: years at company</td><td>-</td><td>Alerts in years 1-3</td></tr></table></div>`;
+  const ex = groupRate(rows, 'ExperienceGroup', ORDER.ExperienceGroup), sat = groupRate(rows, 'SatisfactionLevel', ORDER.SatisfactionLevel), yp = groupRate(rows, 'YearsPerCompanyGroup', ORDER.YearsPerCompanyGroup);
+  let h = '';
+  if (ex.length) h += ins('clock', `Employees with <b>${ex[0].label}</b> of experience leave at <b>${pct(ex[0].value)}</b>; with ${ex[ex.length - 1].label} at ${pct(ex[ex.length - 1].value)}.`);
+  if (sat.length > 1) h += ins('star', `<b>${sat[0].label}</b> satisfaction: <b>${pct(sat[0].value)}</b> attrition, against ${pct(sat[sat.length - 1].value)} at ${sat[sat.length - 1].label}.`);
+  if (st.length && lf.length) h += ins('money', `Leavers earn on average <b>${num(mean(lf, r => r.MonthlyIncome))}</b> per month vs ${num(mean(st, r => r.MonthlyIncome))} for stayers (t-test, p &lt; 0.001).`);
+  if (yp.length > 1) h += ins('up', `Job-hoppers (<b>${yp[0].label}</b> per company) leave at <b>${pct(yp[0].value)}</b> vs ${pct(yp[yp.length - 1].value)} for ${yp[yp.length - 1].label}.`);
+  setInsights(h);
+};
+
+PAGES.segments = rows => {
+  const segs = groupRate(rows, 'Segment', Object.keys(SEG_COLORS));
+  const top = [...segs].sort((a, b) => b.value - a.value)[0];
+  document.getElementById('kpis').innerHTML = kpi('layers', 'Employee Segments', segs.length) + kpi('alert', 'Highest-risk Segment', top ? pct(top.value) : '-') +
+    kpi('info', 'Variance in PC1 + PC2', pct(DATA.pca_ev[0] + DATA.pca_ev[1])) + kpi('target', 'Model ROC-AUC (test)', DATA.auc.toFixed(2));
+  setGrid(`"a a b" "a a c" "d d c"`, '1fr 1fr 1.05fr', '1fr 1fr 0.85fr',
+    card('c1', 'Employees on the first two principal components (PCA)', 'a') + card('c2', 'Attrition Rate by Segment (K-Means)', 'b') +
+    card('c3', 'Segment profiles', 'c') + card('c4', 'Meaning of the components', 'd'));
+  const tools = el('c1-tools');
+  tools.innerHTML = ['Segment', 'Attrition'].map(k => `<button class="${colorBy === k ? 'on' : ''}" data-k="${k}">Color by ${k}</button>`).join('');
+  tools.querySelectorAll('button').forEach(b => b.onclick = () => { colorBy = b.dataset.k; render(); });
+  const legend = colorBy === 'Segment' ? Object.entries(SEG_COLORS) : [['Stayed', C.teal], ['Left', C.coral]];
+  scatter(el('c1'), rows.map(r => ({ x: r.PC1, y: r.PC2, c: colorBy === 'Segment' ? SEG_COLORS[r.Segment] : (r.Attrition ? C.coral : C.teal) })),
+    { xlabel: 'PC1: career stage (experience, income, age)', ylabel: 'PC2: job role (Lab Technician vs Sales Rep)', xmin: DATA.pc_range[0], xmax: DATA.pc_range[1], ymin: DATA.pc_range[2], ymax: DATA.pc_range[3], legend, alpha: 0.6, r: 3 });
+  hbar(el('c2'), segs, { ref: rate(rows), labelW: 150, color: it => SEG_COLORS[it.label] });
+  let t = '<div style="position:absolute;inset:0;overflow:auto"><table class="tbl"><tr><th>Segment</th><th>n</th><th>Left</th><th>Age</th><th>Median income</th><th>OverTime</th></tr>';
+  Object.keys(SEG_COLORS).forEach(s => {
+    const g = rows.filter(r => r.Segment === s); if (!g.length) return;
+    t += `<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${SEG_COLORS[s]};margin-right:5px"></span>${s}</td><td>${g.length}</td><td><b>${pct(rate(g))}</b></td><td>${mean(g, r => r.Age).toFixed(0)}</td><td>${num(median(g.map(r => r.MonthlyIncome)))}</td><td>${pct(mean(g, r => r.OverTime))}</td></tr>`;
+  });
+  el('c3').innerHTML = t + '</table><p class="muted" style="font-size:11px;margin:8px 2px">Segments come from K-Means on 9 principal components (silhouette 0.17: the groups overlap, so read them as profiles).</p></div>';
+  el('c4').innerHTML = `<div style="position:absolute;inset:0;overflow:auto"><table class="tbl"><tr><th>Component</th><th>Largest loadings</th><th>Meaning</th><th>Attrition along it</th></tr>
+    <tr><td>PC1</td><td>Experience, income, age</td><td>Career stage</td><td>33.5% &rarr; 8.1%</td></tr>
+    <tr><td>PC2</td><td>Lab Technician vs Sales Rep</td><td>Job role</td><td>high at both ends</td></tr>
+    <tr><td>PC3</td><td>OverTime, travel, distance</td><td>Work pressure</td><td>5.0% &rarr; 31.2%</td></tr>
+    <tr><td>PC4</td><td>Satisfaction vs single</td><td>Satisfaction</td><td>25.3% &rarr; 7.2%</td></tr></table></div>`;
+  const hi = rows.filter(r => r.Segment === 'Sales Representatives' || r.Segment === 'Laboratory Technicians');
+  const leftAll = rows.filter(r => r.Attrition).length, leftHi = hi.filter(r => r.Attrition).length;
+  let h = '';
+  if (top) h += ins('alert', `<b>${esc(top.label)}</b> is the highest-risk segment: <b>${pct(top.value)}</b> attrition.`);
+  if (leftAll) h += ins('people', `Sales Representatives and Laboratory Technicians are <b>${pct(hi.length / rows.length)}</b> of the employees but <b>${pct(leftHi / leftAll)}</b> of the leavers.`);
+  h += ins('up', `Leavers sit mostly on the <b>left</b> of PC1 (early career, lower pay). PC1 and PC2 keep ${pct(DATA.pca_ev[0] + DATA.pca_ev[1])} of the variance, so the groups overlap.`);
+  h += ins('info', `Without scaling, PCA would only reflect Age; all components here use standardized features.`);
+  setInsights(h);
+};
+
+// ---------- predict ----------
+const ROLES = [...new Set(ROWS.map(r => r.JobRole))].sort();
+const P = { age: 30, overtime: 'No', income: 5000, role: 'Research Scientist', marital: 'Married', distance: 7, travel: 'Travel_Rarely', total: 8, companies: 2, env: 3, job: 3, wlb: 3, inv: 3 };
+function binIndex(v, edges) { for (let i = 1; i < edges.length; i++) if (v <= edges[i]) return i - 1; return edges.length - 2; }
+function predictRisk(p) {
+  const companies = Math.max(p.companies, 1), ypc = p.total / companies;
+  const feat = {
+    'YearsPerCompanyGroup': binIndex(ypc, [-1, 2, 5, 10, 40]), 'OverTime': p.overtime === 'Yes' ? 1 : 0, 'Age': p.age,
+    'SatisfactionScore': (p.env + p.job + p.wlb + p.inv) / 4, 'JobRole_Sales Representative': p.role === 'Sales Representative' ? 1 : 0,
+    'MaritalStatus_Single': p.marital === 'Single' ? 1 : 0, 'ExperienceGroup': binIndex(p.total, [-1, 2, 5, 10, 20, 40]),
+    'LogMonthlyIncome': Math.log1p(p.income), 'JobRole_Laboratory Technician': p.role === 'Laboratory Technician' ? 1 : 0,
+    'DistanceFromHome': p.distance, 'BusinessTravel': ['Non-Travel', 'Travel_Rarely', 'Travel_Frequently'].indexOf(p.travel),
+  };
+  const M = DATA.model; let z = M.intercept; const contrib = {};
+  M.features.forEach((f, i) => { const c = M.coef[i] * (feat[f] - M.mean[i]) / M.scale[i]; contrib[f] = c; z += c; });
+  return { prob: 1 / (1 + Math.exp(-z)), contrib };
+}
+const NICE = { 'YearsPerCompanyGroup': 'Few years per company (job-hopping)', 'OverTime': 'Works overtime', 'Age': 'Young age', 'SatisfactionScore': 'Low satisfaction',
+  'JobRole_Sales Representative': 'Sales Representative role', 'MaritalStatus_Single': 'Single', 'ExperienceGroup': 'Little experience', 'LogMonthlyIncome': 'Low income',
+  'JobRole_Laboratory Technician': 'Laboratory Technician role', 'DistanceFromHome': 'Long distance from home', 'BusinessTravel': 'Frequent business travel' };
+const NICE_LOW = { 'YearsPerCompanyGroup': 'Stays long at each company', 'OverTime': 'No overtime', 'Age': 'Older age', 'SatisfactionScore': 'High satisfaction',
+  'JobRole_Sales Representative': 'Not a Sales Representative', 'MaritalStatus_Single': 'Not single', 'ExperienceGroup': 'More experience', 'LogMonthlyIncome': 'Higher income',
+  'JobRole_Laboratory Technician': 'Not a Laboratory Technician', 'DistanceFromHome': 'Lives close to work', 'BusinessTravel': 'Little business travel' };
+
+PAGES.predict = rows => {
+  document.getElementById('kpis').innerHTML = kpi('target', 'Model', '<span style="font-size:16px">Logistic Regression</span>') + kpi('layers', 'Features used', DATA.model.features.length) +
+    kpi('info', 'ROC-AUC (test set)', DATA.auc.toFixed(2)) + kpi('pct', 'Company Attrition Rate', pct(rate(ROWS)));
+  setGrid(`"a b" "a c"`, '1.15fr 1fr', '1fr 1fr',
+    `<div class="card" style="grid-area:a"><div class="ct">Employee details</div><div class="scroll"><div class="form" id="form"></div></div></div>` +
+    `<div class="card" style="grid-area:b"><div class="ct">Probability of leaving</div><div class="chart" id="gauge"></div></div>` +
+    `<div class="card" style="grid-area:c"><div class="ct">What drives this prediction</div><div class="scroll" id="why"></div></div>`);
+  const rng = (k, lab, min, max, step = 1) => `<div><label>${lab}</label><div class="rng"><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${P[k]}"><span id="v-${k}">${P[k]}</span></div></div>`;
+  const sel = (k, lab, opts) => `<div><label>${lab}</label><select data-k="${k}">${opts.map(o => `<option ${o === P[k] ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`;
+  el('form').innerHTML = rng('age', 'Age', 18, 60) + `<div><label>OverTime</label><div class="seg" id="ot">${['No', 'Yes'].map(v => `<button class="${P.overtime === v ? 'on' : ''}">${v}</button>`).join('')}</div></div>` +
+    rng('income', 'Monthly income', 1000, 20000, 100) + sel('role', 'Job role', ROLES) + sel('marital', 'Marital status', ['Single', 'Married', 'Divorced']) +
+    rng('distance', 'Distance from home', 1, 29) + sel('travel', 'Business travel', ['Non-Travel', 'Travel_Rarely', 'Travel_Frequently']) +
+    rng('total', 'Total working years', 0, 40) + rng('companies', 'Companies worked at', 0, 9) + rng('env', 'Environment satisfaction (1-4)', 1, 4) +
+    rng('job', 'Job satisfaction (1-4)', 1, 4) + rng('wlb', 'Work-life balance (1-4)', 1, 4) + rng('inv', 'Job involvement (1-4)', 1, 4);
+  el('form').querySelectorAll('[data-k]').forEach(inp => inp.oninput = () => {
+    P[inp.dataset.k] = inp.tagName === 'SELECT' ? inp.value : +inp.value;
+    const v = document.getElementById('v-' + inp.dataset.k); if (v) v.textContent = inp.value;
+    updatePrediction();
+  });
+  el('ot').querySelectorAll('button').forEach(b => b.onclick = () => { P.overtime = b.textContent; el('ot').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); updatePrediction(); });
+  updatePrediction();
+  setInsights(ins('info', `The model is the <b>Logistic Regression</b> of the project, trained on the <b>11 selected features</b> (Part 4). It ranks a leaver above a stayer about 8 times out of 10 (ROC-AUC ${DATA.auc.toFixed(2)}).`) +
+    ins('up', `Try changing only <b>OverTime</b> from No to Yes, or lowering the <b>income</b>, and watch the probability change.`) +
+    ins('alert', `Risk levels: <b>Low</b> below 20%, <b>Medium</b> 20-50%, <b>High</b> above 50%.`) +
+    ins('people', `This is a warning sign based on historical patterns (association, not causation). Use it to decide <b>who to talk to first</b>, not to make decisions about an employee alone.`));
+};
+function updatePrediction() {
+  const { prob, contrib } = predictRisk(P);
+  const level = prob < 0.2 ? ['Low', '#3DDBB4'] : prob < 0.5 ? ['Medium', '#F5C451'] : ['High', C.coral];
+  const g = el('gauge'), w = g.clientWidth, h = g.clientHeight, cx = w / 2, cy = h - 74, r = Math.max(30, Math.min(w * 0.36, (cy - 6) / 1.12));
+  const arc = (a0, a1, col) => { const p = a => [cx + r * Math.cos(Math.PI + a * Math.PI), cy + r * Math.sin(Math.PI + a * Math.PI)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `<path d="M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}" fill="none" stroke="${col}" stroke-width="${r * 0.22}"/>`; };
+  const na = Math.PI + prob * Math.PI, nx = cx + r * 0.82 * Math.cos(na), ny = cy + r * 0.82 * Math.sin(na);
+  g.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${arc(0, 1, 'rgba(255,255,255,.06)')}${arc(0, Math.max(prob, 0.005), 'url(#gaugeGrad)').replace('<path', '<path filter="url(#glow)" stroke-linecap="round"')}
+    <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#E6EAF2" stroke-width="4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="7" fill="${C.navy}"/>
+    ${txt(cx, cy + 34, (prob * 100).toFixed(1) + '%', { anchor: 'middle', size: 30, weight: 800, fill: C.navy })}
+    <rect x="${cx - 52}" y="${cy + 44}" width="104" height="24" rx="12" fill="${level[1]}"/>${txt(cx, cy + 61, level[0] + ' risk', { anchor: 'middle', size: 13, weight: 700, fill: '#fff' })}
+    ${txt(cx - r, cy + 16, '0%', { anchor: 'middle', size: 10, fill: C.muted })}${txt(cx + r, cy + 16, '100%', { anchor: 'middle', size: 10, fill: C.muted })}</svg>`;
+  const sorted = Object.entries(contrib).sort((a, b) => b[1] - a[1]);
+  const up = sorted.filter(([, c]) => c > 0.05).slice(0, 4), down = sorted.filter(([f, c]) => c < -0.05 && !f.startsWith('JobRole_')).reverse().slice(0, 3);
+  el('why').innerHTML = `<p style="margin:4px 0 6px;font-size:12px"><b style="color:${C.coral}">Increase the risk</b></p><ul class="reasons" style="margin:0;padding-left:18px;font-size:12.5px">${up.map(([f]) => `<li>${NICE[f]}</li>`).join('') || '<li class="muted">nothing important</li>'}</ul>
+    <p style="margin:10px 0 6px;font-size:12px"><b style="color:${C.teal}">Reduce the risk</b></p><ul class="reasons" style="margin:0;padding-left:18px;font-size:12.5px">${down.map(([f]) => `<li>${NICE_LOW[f]}</li>`).join('') || '<li class="muted">nothing important</li>'}</ul>
+    <p class="muted" style="font-size:11px;margin-top:10px">Company average: ${pct(rate(ROWS))}.</p>`;
+}
+
+// ---------- framework ----------
+function el(id) { return document.getElementById(id); }
+function setGrid(areas, cols, rows, html) { const g = el('page'); g.style.gridTemplateAreas = areas; g.style.gridTemplateColumns = cols; g.style.gridTemplateRows = rows; g.innerHTML = html; }
+function setInsights(h) { el('insights').innerHTML = h; }
+const SUBS = { overview: 'Overview of attrition across the company', risk: 'Drivers of attrition', segments: 'PCA and K-Means employee segments', predict: 'Estimate the risk of one employee' };
+function countUp() {
+  document.querySelectorAll('[data-count]').forEach(e => {
+    const s = e.dataset.count, pctv = s.endsWith('%'), target = parseFloat(s.replace(/[,%]/g, '')), dec = (s.replace('%', '').split('.')[1] || '').length;
+    const t0 = performance.now();
+    const step = now => { const k = Math.min((now - t0) / 800, 1), v = target * (1 - Math.pow(1 - k, 3));
+      e.textContent = v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (pctv ? '%' : ''); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+function render() {
+  const rows = filtered();
+  el('pageSub').textContent = SUBS[page];
+  document.body.dataset.page = page;
+  document.querySelector('.slicers').style.visibility = page === 'predict' ? 'hidden' : 'visible';
+  if (!rows.length && page !== 'predict') { setGrid('"a"', '1fr', '1fr', '<div class="card" style="grid-area:a"><div class="ct">No employees match the selected filters.</div></div>'); setInsights(''); return; }
+  PAGES[page](rows);
+  countUp();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { page = b.dataset.page; b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b)); render(); });
+Object.keys(F).forEach(id => el(id).onchange = render);
+let rt, lastW = innerWidth; window.addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(render, 150); });
+render();
+</script>
+</body>
+</html>
